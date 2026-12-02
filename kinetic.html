@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>키네틱 포모도로</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Black+Han+Sans&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f1ede4;
+    --ink: #121110;
+    --ghost: rgba(18, 17, 16, 0.06);
+    --accent: #ff3d2e;
+    --muted: #6d675e;
+    --display: "Anton", "Black Han Sans", Impact, sans-serif;
+    --kr: "Black Han Sans", "Malgun Gothic", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f0e0d;
+      --ink: #f1ede4;
+      --ghost: rgba(241, 237, 228, 0.06);
+      --accent: #ff5544;
+      --muted: #9b948a;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { min-height: 100%; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--kr);
+    overflow-x: hidden;
+    display: grid;
+    place-items: center;
+  }
+
+  /* ---------- 배경 흐르는 글자 ---------- */
+  .marquee {
+    position: fixed;
+    left: 0; right: 0;
+    white-space: nowrap;
+    font-family: var(--display);
+    font-size: clamp(110px, 24vw, 320px);
+    line-height: 1;
+    color: var(--ghost);
+    pointer-events: none;
+    user-select: none;
+  }
+  .marquee.top { top: -2vw; }
+  .marquee.bottom { bottom: -4vw; }
+  .marquee .track {
+    display: inline-block;
+    animation: slide 40s linear infinite;
+    animation-play-state: paused;
+  }
+  .marquee.bottom .track { animation-direction: reverse; animation-duration: 55s; }
+  .running .marquee .track { animation-play-state: running; }
+  @keyframes slide { to { transform: translateX(-50%); } }
+
+  /* ---------- 가운데 ---------- */
+  main {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    padding: 24px 16px;
+    text-align: center;
+  }
+
+  /* 집중 시간 고르기: 숫자만 크게 */
+  .durations {
+    display: flex;
+    justify-content: center;
+    align-items: baseline;
+    gap: clamp(10px, 3vw, 24px);
+    margin-bottom: 10px;
+    font-family: var(--display);
+  }
+  .chip {
+    position: relative;
+    font: inherit;
+    font-size: clamp(22px, 3.4vw, 30px);
+    line-height: 1;
+    color: var(--muted);
+    background: none;
+    border: 0;
+    padding: 4px 2px;
+    cursor: pointer;
+    transition: color 0.2s, transform 0.3s cubic-bezier(.2,.9,.3,1.4);
+  }
+  .chip:hover:not(:disabled) { color: var(--ink); transform: translateY(-3px) rotate(-4deg); }
+  .chip.active { color: var(--accent); transform: scale(1.18); }
+  .chip:disabled { opacity: 0.3; cursor: default; }
+  .custom {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 2px;
+    color: var(--muted);
+    font-size: clamp(22px, 3.4vw, 30px);
+    border-bottom: 3px solid currentColor;
+  }
+  .custom.active { color: var(--accent); }
+  .custom input {
+    width: 1.6em;
+    font: inherit;
+    color: inherit;
+    background: transparent;
+    border: 0;
+    padding: 2px 0 0;
+    text-align: center;
+    -moz-appearance: textfield;
+  }
+  .custom input::placeholder { color: inherit; opacity: 0.5; }
+  .custom input::-webkit-outer-spin-button,
+  .custom input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .custom input:focus { outline: none; }
+  .custom:focus-within { color: var(--ink); }
+  .custom input:disabled { opacity: 0.3; }
+  .durations .unit { font-family: var(--kr); font-size: 14px; color: var(--muted); letter-spacing: 0.2em; }
+
+  .time {
+    display: inline-flex;
+    font-family: var(--display);
+    font-size: clamp(80px, min(24vw, 32vh), 280px);
+    line-height: 1;
+    letter-spacing: -0.01em;
+    color: transparent;
+    -webkit-text-stroke: 2px var(--ink);
+    transition: color 0.4s ease;
+  }
+  .running .time { color: var(--ink); -webkit-text-stroke-color: transparent; }
+  .done .time { color: var(--accent); -webkit-text-stroke-color: transparent; }
+
+  .slot {
+    position: relative;
+    display: inline-block;
+    width: 0.5em;
+    height: 1.05em;
+    overflow: hidden;
+  }
+  .slot.colon { width: 0.24em; }
+  .slot span {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .slot span.in  { animation: in 0.45s cubic-bezier(.2,.9,.25,1.2) both; }
+  .slot span.out { animation: out 0.4s cubic-bezier(.6,0,.8,.4) both; }
+  @keyframes in  { from { transform: translateY(100%) skewY(12deg); opacity: 0; } }
+  @keyframes out { to   { transform: translateY(-100%) skewY(-12deg); opacity: 0; } }
+
+  .running .slot.colon span { animation: pulse 1s steps(1) infinite; }
+  @keyframes pulse { 50% { opacity: 0.15; } }
+
+  .paused .time { animation: wobble 2.4s ease-in-out infinite; }
+  @keyframes wobble {
+    0%, 100% { transform: rotate(-1.5deg); }
+    50% { transform: rotate(1.5deg); }
+  }
+
+  .done .slot { animation: jump 0.9s cubic-bezier(.3,1.6,.5,1) both; animation-delay: calc(var(--i) * 80ms); }
+  @keyframes jump {
+    0% { transform: translateY(0); }
+    35% { transform: translateY(-0.18em) rotate(-6deg); }
+    100% { transform: translateY(0); }
+  }
+
+  .progress {
+    width: min(82vw, 760px);
+    height: 6px;
+    margin: 6px auto 0;
+    background: var(--ghost);
+    overflow: hidden;
+  }
+  .progress div {
+    height: 100%;
+    width: 0;
+    background: var(--accent);
+    transition: width 0.3s linear;
+  }
+
+  .status {
+    min-height: 1.3em;
+    margin: 20px 0 28px;
+    font-size: clamp(22px, 4.4vw, 40px);
+    line-height: 1.3;
+  }
+  .status .ch {
+    display: inline-block;
+    white-space: pre;
+    animation: rise 0.6s cubic-bezier(.2,.9,.3,1.3) both;
+    animation-delay: calc(var(--i) * 45ms);
+  }
+  @keyframes rise {
+    from { transform: translateY(0.9em) rotate(14deg) scale(0.6); opacity: 0; }
+  }
+  .done .status { color: var(--accent); }
+
+  .buttons {
+    display: flex;
+    justify-content: center;
+    gap: clamp(18px, 5vw, 56px);
+    flex-wrap: wrap;
+  }
+  button.main {
+    position: relative;
+    font-family: var(--kr);
+    font-size: clamp(20px, 3.6vw, 30px);
+    color: var(--ink);
+    background: none;
+    border: 0;
+    padding: 6px 2px;
+    cursor: pointer;
+    letter-spacing: 0;
+    transition: letter-spacing 0.3s cubic-bezier(.2,.9,.3,1.2), color 0.2s;
+  }
+  button.main::after {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 4px;
+    background: var(--accent);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.3s cubic-bezier(.2,.9,.3,1);
+  }
+  button.main:hover:not(:disabled) { letter-spacing: 0.25em; color: var(--accent); }
+  button.main:hover:not(:disabled)::after,
+  button.main:focus-visible::after { transform: scaleX(1); }
+  button:focus-visible { outline: none; color: var(--accent); }
+  button.main:active:not(:disabled) { transform: scale(0.94); }
+  button.main:disabled { opacity: 0.22; cursor: default; text-decoration: line-through; }
+
+  /* 오늘 완료한 횟수: 큰 숫자 + 세로 글자 */
+  .today {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 30px;
+  }
+  .today-num {
+    font-family: var(--display);
+    font-size: clamp(48px, 8vw, 72px);
+    line-height: 1;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+  .today-num.pop { animation: bump 0.8s cubic-bezier(.3,1.7,.5,1); }
+  @keyframes bump {
+    0% { transform: scale(0.3) rotate(-25deg); opacity: 0; }
+    100% { transform: none; opacity: 1; }
+  }
+  .today-label { text-align: left; font-size: 14px; line-height: 1.35; color: var(--muted); }
+  .today-label b { display: block; color: var(--ink); font-weight: 400; font-size: 17px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body class="idle" id="body">
+  <div class="marquee top" aria-hidden="true"><div class="track" id="trackTop"></div></div>
+  <div class="marquee bottom" aria-hidden="true"><div class="track" id="trackBottom"></div></div>
+
+  <main>
+    <div class="durations" role="group" aria-label="집중 시간">
+      <button class="chip" data-min="15">15</button>
+      <button class="chip" data-min="25">25</button>
+      <button class="chip" data-min="50">50</button>
+      <label class="custom" id="customWrap" title="직접 입력 (1~99분)">
+        <input id="customInput" type="number" min="1" max="99" inputmode="numeric" placeholder="__" aria-label="집중 시간 직접 입력(분)">
+      </label>
+      <span class="unit">분</span>
+    </div>
+    <div class="time" id="time" role="timer" aria-label="남은 시간"></div>
+    <div class="progress" aria-hidden="true"><div id="progress"></div></div>
+    <p class="status" id="status" aria-live="polite"></p>
+    <div class="buttons">
+      <button class="main" id="startBtn">시작</button>
+      <button class="main" id="pauseBtn" disabled>일시정지</button>
+      <button class="main" id="resetBtn">초기화</button>
+    </div>
+    <div class="today" aria-label="오늘 완료한 포모도로">
+      <span class="today-num" id="todayCount">0</span>
+      <span class="today-label"><b>오늘 완료한</b>포모도로</span>
+    </div>
+  </main>
+
+<script>
+  /* ---------- 브라우저 저장(설정, 오늘 기록) ---------- */
+  const LS_DUR = 'pomo.duration', LS_TODAY = 'pomo.today';
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+  };
+  function todayKey() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  function readToday() {
+    try { const o = JSON.parse(store.get(LS_TODAY)); if (o && o.date === todayKey()) return o.count | 0; } catch (e) {}
+    return 0;
+  }
+  function addToday() {
+    const n = readToday() + 1;
+    store.set(LS_TODAY, JSON.stringify({ date: todayKey(), count: n }));
+    return n;
+  }
+  function readMinutes() {
+    const m = parseInt(store.get(LS_DUR), 10);
+    return m >= 1 && m <= 99 ? m : 25;
+  }
+
+  const body = document.getElementById('body');
+  const timeEl = document.getElementById('time');
+  const statusEl = document.getElementById('status');
+  const progressEl = document.getElementById('progress');
+  const startBtn = document.getElementById('startBtn');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const chips = [...document.querySelectorAll('.chip')];
+  const customWrap = document.getElementById('customWrap');
+  const customInput = document.getElementById('customInput');
+  const todayCountEl = document.getElementById('todayCount');
+
+  let minutes = readMinutes();
+  let duration = minutes * 60000;
+  let remaining = duration, endAt = null, tickId = null;
+  let silent = false;
+
+  /* ---------- 배경 글자 (끊김 없이 이어지도록 두 번 반복) ---------- */
+  function buildMarquee() {
+    const top = 'FOCUS 집중 '.repeat(4);
+    const bottom = `${minutes} MINUTES 몰입 `.repeat(3);
+    document.getElementById('trackTop').textContent = top + top;
+    document.getElementById('trackBottom').textContent = bottom + bottom;
+  }
+
+  /* ---------- 숫자 슬롯 ---------- */
+  const slots = [];
+  for (let i = 0; i < 5; i++) {
+    const s = document.createElement('span');
+    s.className = 'slot' + (i === 2 ? ' colon' : '');
+    s.style.setProperty('--i', i);
+    s.dataset.ch = '';
+    timeEl.appendChild(s);
+    slots.push(s);
+  }
+
+  function setChar(slot, ch, animate) {
+    if (slot.dataset.ch === ch) return;
+    slot.dataset.ch = ch;
+    const old = slot.querySelector('span:not(.out)');
+    const n = document.createElement('span');
+    n.textContent = ch;
+    if (animate && old) n.className = 'in';
+    slot.appendChild(n);
+    if (old) {
+      if (animate) {
+        old.className = 'out';
+        old.addEventListener('animationend', () => old.remove(), { once: true });
+        setTimeout(() => old.remove(), 600);
+      } else {
+        old.remove();
+      }
+    }
+  }
+
+  /* ---------- 상태 문구 ---------- */
+  function setStatus(text) {
+    if (statusEl.getAttribute('aria-label') === text) return;
+    statusEl.textContent = '';
+    [...text].forEach((c, i) => {
+      const s = document.createElement('span');
+      s.className = 'ch';
+      s.textContent = c;
+      s.style.setProperty('--i', i);
+      statusEl.appendChild(s);
+    });
+    statusEl.setAttribute('aria-label', text);
+  }
+
+  function setMode(mode) { body.className = mode; } // idle | running | paused | done
+
+  function syncDurationUI() {
+    const preset = chips.some(c => +c.dataset.min === minutes);
+    chips.forEach(c => {
+      c.classList.toggle('active', +c.dataset.min === minutes);
+      c.disabled = !!endAt;
+    });
+    customWrap.classList.toggle('active', !preset);
+    customInput.disabled = !!endAt;
+    if (document.activeElement !== customInput) customInput.value = preset ? '' : minutes;
+  }
+
+  function renderToday(animate = false) {
+    const n = readToday();
+    todayCountEl.textContent = String(n).padStart(2, '0');
+    if (animate) {
+      todayCountEl.classList.remove('pop');
+      void todayCountEl.offsetWidth; // 애니메이션 다시 시작
+      todayCountEl.classList.add('pop');
+    }
+  }
+
+  /* ---------- 타이머 ---------- */
+  function format(ms) {
+    const t = Math.ceil(ms / 1000);
+    return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
+  }
+
+  function render(animate = true) {
+    const text = format(remaining);
+    [...text].forEach((c, i) => setChar(slots[i], c, animate));
+    timeEl.setAttribute('aria-label', `남은 시간 ${text.replace(':', '분 ')}초`);
+    progressEl.style.width = ((1 - remaining / duration) * 100) + '%';
+    document.title = endAt ? `${text} · 키네틱 포모도로` : '키네틱 포모도로';
+  }
+
+  function tick() {
+    remaining = Math.max(0, endAt - Date.now());
+    render();
+    if (remaining === 0) finish();
+  }
+
+  function start() {
+    if (endAt || remaining === 0) return;
+    endAt = Date.now() + remaining;
+    tickId = setInterval(tick, 200);
+    startBtn.disabled = true;
+    pauseBtn.disabled = false;
+    setMode('running');
+    setStatus('지금, 집중');
+    syncDurationUI();
+    render();
+  }
+
+  function pause() {
+    if (!endAt) return;
+    remaining = Math.max(0, endAt - Date.now());
+    clearInterval(tickId);
+    endAt = null;
+    startBtn.disabled = false;
+    startBtn.textContent = '계속';
+    pauseBtn.disabled = true;
+    setMode('paused');
+    setStatus('잠깐 멈춤');
+    syncDurationUI();
+    render();
+  }
+
+  function reset() {
+    clearInterval(tickId);
+    endAt = null;
+    remaining = duration;
+    startBtn.disabled = false;
+    startBtn.textContent = '시작';
+    pauseBtn.disabled = true;
+    setMode('idle');
+    setStatus(`${minutes}분, 시작해 볼까요`);
+    syncDurationUI();
+    render();
+  }
+
+  function finish() {
+    clearInterval(tickId);
+    endAt = null;
+    remaining = 0;
+    startBtn.disabled = true;
+    startBtn.textContent = '시작';
+    pauseBtn.disabled = true;
+    setMode('done');
+    setStatus('수고했어요! 쉬어 가요');
+    syncDurationUI();
+    render();
+    document.title = '완료! · 키네틱 포모도로';
+    if (!silent) {
+      addToday();
+      renderToday(true);
+      beep();
+    }
+  }
+
+  // 집중 시간 바꾸기 (실행 중에는 잠김, 바꾸면 처음부터)
+  function setMinutes(m, save = true) {
+    m = Math.min(99, Math.max(1, Math.round(m)));
+    if (endAt) return;
+    const changed = m !== minutes;
+    minutes = m;
+    duration = m * 60000;
+    if (save) store.set(LS_DUR, String(m));
+    if (changed) buildMarquee();
+    reset();
+  }
+
+  function beep() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      [0, 0.18, 0.36].forEach((t, i) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.frequency.value = [660, 880, 1320][i];
+        g.gain.setValueAtTime(0.18, ctx.currentTime + t);
+        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.4);
+        o.connect(g).connect(ctx.destination);
+        o.start(ctx.currentTime + t);
+        o.stop(ctx.currentTime + t + 0.4);
+      });
+    } catch (e) {}
+  }
+
+  startBtn.addEventListener('click', start);
+  pauseBtn.addEventListener('click', pause);
+  resetBtn.addEventListener('click', reset);
+  chips.forEach(c => c.addEventListener('click', () => setMinutes(+c.dataset.min)));
+  customInput.addEventListener('change', () => {
+    const v = parseInt(customInput.value, 10);
+    if (v >= 1) setMinutes(v); else syncDurationUI();
+    customInput.blur();
+  });
+  customInput.addEventListener('keydown', e => { if (e.key === 'Enter') customInput.blur(); });
+
+  window.addEventListener('storage', e => {
+    if (e.key === LS_TODAY) renderToday();
+    if (e.key === LS_DUR && !endAt && readMinutes() !== minutes) {
+      silent = true; try { setMinutes(readMinutes(), false); } finally { silent = false; }
+    }
+  });
+  setInterval(() => { if (+todayCountEl.textContent !== readToday()) renderToday(); }, 60000);
+
+  // 스타일 선택 페이지에서 타이머 상태를 주고받기 위한 연결 부분
+  window.pomo = {
+    get() {
+      return { remaining: endAt ? Math.max(0, endAt - Date.now()) : remaining, running: !!endAt, minutes };
+    },
+    stop() { clearInterval(tickId); endAt = null; },
+    set(s) {
+      silent = true;
+      try {
+        this.stop();
+        if (s.minutes && s.minutes !== minutes) { minutes = s.minutes; duration = minutes * 60000; buildMarquee(); }
+        if (s.remaining <= 0) finish();
+        else if (s.running) { remaining = s.remaining; start(); }
+        else if (s.remaining < duration) { remaining = s.remaining; start(); pause(); remaining = s.remaining; render(); }
+        else reset();
+        renderToday();
+      } finally { silent = false; }
+    },
+  };
+
+  buildMarquee();
+  syncDurationUI();
+  setStatus(`${minutes}분, 시작해 볼까요`);
+  render(false);
+  renderToday();
+</script>
+</body>
+</html>
