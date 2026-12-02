@@ -24,3 +24,6 @@
 - `basic.html`, `pixel.html`, `kinetic.html` — 각 스타일 타이머 (따로 열어도 작동)
 
 빌드 과정 없는 정적 HTML이라 Vercel에 그대로 배포돼요.
+
+## 배포
+GitHub main 브랜치에 커밋하면 Vercel이 자동으로 배포해요.
