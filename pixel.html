@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>픽셀 포모도로</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #14102a;
+    --panel: #221c45;
+    --panel-edge: #3b3175;
+    --ink: #f4f0ff;
+    --dim: #8c84c4;
+    --red: #ff4f5e;
+    --green: #5ee27a;
+    --yellow: #ffd23f;
+    --shadow: #07050f;
+    --pixel: "Press Start 2P", ui-monospace, "Malgun Gothic", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { min-height: 100%; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 24px 16px;
+    background: radial-gradient(circle at 50% 40%, #241d4d 0%, var(--bg) 70%);
+    background-color: var(--bg);
+    color: var(--ink);
+    font-family: var(--pixel);
+    image-rendering: pixelated;
+    overflow-x: hidden;
+  }
+  /* CRT 주사선 */
+  body::after {
+    content: "";
+    position: fixed; inset: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(to bottom, rgba(0,0,0,0.18) 0 2px, transparent 2px 4px);
+    z-index: 10;
+  }
+
+  .console {
+    width: 100%;
+    max-width: 440px;
+    background: var(--panel);
+    padding: 24px 22px 22px;
+    text-align: center;
+    box-shadow:
+      0 -6px 0 0 var(--panel-edge),
+      0 6px 0 0 var(--panel-edge),
+      -6px 0 0 0 var(--panel-edge),
+      6px 0 0 0 var(--panel-edge),
+      0 12px 0 0 var(--shadow),
+      6px 6px 0 0 var(--shadow),
+      -6px 6px 0 0 var(--shadow);
+  }
+
+  .head { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 18px; }
+  #tomato { width: 44px; height: 44px; image-rendering: pixelated; }
+  .running #tomato { animation: bob 0.6s steps(2) infinite; }
+  @keyframes bob { 50% { transform: translateY(-4px); } }
+  h1 { margin: 0; font-size: 18px; letter-spacing: 2px; color: var(--yellow); text-shadow: 3px 3px 0 var(--shadow); }
+
+  /* 집중 시간 고르기 */
+  .durations { display: flex; gap: 8px; justify-content: center; align-items: stretch; margin-bottom: 16px; }
+  .durations .label { align-self: center; font-size: 8px; color: var(--dim); margin-right: 2px; }
+  .chip, .custom {
+    font-family: var(--pixel);
+    font-size: 10px;
+    color: var(--dim);
+    background: #0b0a17;
+    border: 0;
+    padding: 9px 9px 8px;
+    cursor: pointer;
+    box-shadow: inset 0 0 0 3px #2a2452;
+  }
+  .chip:hover:not(:disabled) { color: var(--ink); }
+  .chip.active, .custom.active { color: var(--bg); background: var(--yellow); box-shadow: inset 0 -3px 0 rgba(0,0,0,0.25); }
+  .chip:disabled { opacity: 0.4; cursor: default; }
+  .custom { display: inline-flex; align-items: center; gap: 4px; cursor: text; padding-right: 8px; }
+  .custom input {
+    width: 3.2em;
+    font: inherit;
+    color: inherit;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    text-align: right;
+    -moz-appearance: textfield;
+  }
+  .custom input::placeholder { color: inherit; opacity: 0.6; }
+  .custom input::-webkit-outer-spin-button,
+  .custom input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .custom input:focus { outline: none; }
+  .custom:focus-within { box-shadow: inset 0 0 0 3px var(--yellow); }
+  .custom input:disabled { opacity: 0.4; }
+
+  .screen {
+    background: #0b0a17;
+    padding: 18px 12px;
+    margin-bottom: 16px;
+    box-shadow: inset 0 0 0 4px #000, inset 0 0 0 8px #1a1638;
+  }
+  #display { width: 100%; height: auto; display: block; image-rendering: pixelated; }
+
+  .status { margin: 0 0 16px; font-size: 12px; line-height: 1.8; color: var(--green); min-height: 1.8em; }
+  .status.blink { animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .bar {
+    display: grid;
+    grid-template-columns: repeat(25, 1fr);
+    gap: 3px;
+    margin-bottom: 22px;
+    padding: 4px;
+    background: #0b0a17;
+  }
+  .bar span { height: 12px; background: #2a2452; }
+  .bar span.on { background: var(--red); box-shadow: inset 0 -3px 0 rgba(0,0,0,0.3); }
+
+  .buttons { display: flex; gap: 12px; }
+  button.main {
+    flex: 1;
+    font-family: var(--pixel);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.6;
+    color: var(--ink);
+    background: var(--panel-edge);
+    border: 0;
+    padding: 14px 4px 12px;
+    cursor: pointer;
+    box-shadow: 0 6px 0 0 var(--shadow), inset 0 -4px 0 rgba(0,0,0,0.3), inset 0 4px 0 rgba(255,255,255,0.12);
+    transition: transform 0.05s steps(1);
+  }
+  button.main .ico { display: block; font-size: 14px; margin-bottom: 6px; }
+  button.start { background: #2f9e4f; }
+  button.pause { background: #c98a12; }
+  button.reset { background: #b8323f; }
+  button.main:active:not(:disabled) { transform: translateY(6px); box-shadow: 0 0 0 0 var(--shadow), inset 0 -4px 0 rgba(0,0,0,0.3); }
+  button.main:disabled { filter: grayscale(1) brightness(0.55); cursor: default; }
+  button:focus-visible { outline: 4px solid var(--yellow); outline-offset: 4px; }
+
+  /* 오늘 수확한 토마토 */
+  .today {
+    margin-top: 26px;
+    padding: 12px;
+    background: #0b0a17;
+    box-shadow: inset 0 0 0 3px #2a2452;
+  }
+  .today-head { display: flex; justify-content: space-between; font-size: 9px; color: var(--dim); }
+  .today-head b { color: var(--yellow); font-weight: 400; }
+  .crops { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; min-height: 30px; margin-top: 10px; }
+  .crops img { width: 22px; height: 22px; image-rendering: pixelated; }
+  .crops img.pop { animation: drop 0.5s steps(4); }
+  @keyframes drop { from { transform: translateY(-18px); opacity: 0; } }
+  .crops .empty, .crops .more { font-size: 8px; color: var(--dim); line-height: 1.8; }
+  .crops .more { color: var(--yellow); }
+</style>
+</head>
+<body>
+  <main class="console" id="console">
+    <div class="head">
+      <canvas id="tomato" width="11" height="11" aria-hidden="true"></canvas>
+      <h1>POMODORO</h1>
+    </div>
+
+    <div class="durations" role="group" aria-label="집중 시간">
+      <span class="label">MIN</span>
+      <button class="chip" data-min="15">15</button>
+      <button class="chip" data-min="25">25</button>
+      <button class="chip" data-min="50">50</button>
+      <label class="custom" id="customWrap" title="직접 입력 (1~99분)">
+        <input id="customInput" type="number" min="1" max="99" inputmode="numeric" placeholder="??" aria-label="집중 시간 직접 입력(분)">
+      </label>
+    </div>
+
+    <div class="screen">
+      <canvas id="display" role="timer" aria-label="남은 시간"></canvas>
+    </div>
+
+    <p class="status blink" id="status">PRESS START</p>
+
+    <div class="bar" id="bar" aria-hidden="true"></div>
+
+    <div class="buttons">
+      <button class="main start" id="startBtn"><span class="ico">▶</span><span id="startLabel">시작</span></button>
+      <button class="main pause" id="pauseBtn" disabled><span class="ico">❚❚</span>일시정지</button>
+      <button class="main reset" id="resetBtn"><span class="ico">↺</span>초기화</button>
+    </div>
+
+    <section class="today" aria-label="오늘 완료한 포모도로">
+      <div class="today-head"><span>TODAY</span><span>x<b id="todayCount">0</b></span></div>
+      <div class="crops" id="crops"></div>
+    </section>
+  </main>
+
+<script>
+  /* ---------- 브라우저 저장(설정, 오늘 기록) ---------- */
+  const LS_DUR = 'pomo.duration', LS_TODAY = 'pomo.today';
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+  };
+  function todayKey() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  function readToday() {
+    try { const o = JSON.parse(store.get(LS_TODAY)); if (o && o.date === todayKey()) return o.count | 0; } catch (e) {}
+    return 0;
+  }
+  function addToday() {
+    const n = readToday() + 1;
+    store.set(LS_TODAY, JSON.stringify({ date: todayKey(), count: n }));
+    return n;
+  }
+  function readMinutes() {
+    const m = parseInt(store.get(LS_DUR), 10);
+    return m >= 1 && m <= 99 ? m : 25;
+  }
+
+  /* ---------- 5x7 도트 폰트 ---------- */
+  const FONT = {
+    '0': ['01110','10001','10011','10101','11001','10001','01110'],
+    '1': ['00100','01100','00100','00100','00100','00100','01110'],
+    '2': ['01110','10001','00001','00010','00100','01000','11111'],
+    '3': ['11110','00001','00001','01110','00001','00001','11110'],
+    '4': ['00010','00110','01010','10010','11111','00010','00010'],
+    '5': ['11111','10000','11110','00001','00001','10001','01110'],
+    '6': ['00110','01000','10000','11110','10001','10001','01110'],
+    '7': ['11111','00001','00010','00100','01000','01000','01000'],
+    '8': ['01110','10001','10001','01110','10001','10001','01110'],
+    '9': ['01110','10001','10001','01111','00001','00010','01100'],
+    ':': ['0','0','1','0','1','0','0'],
+    ' ': ['0','0','0','0','0','0','0'],
+  };
+
+  const display = document.getElementById('display');
+  const dctx = display.getContext('2d');
+  const CELL = 12, DOT = 10;
+  const COLS = 27, ROWS = 9;
+  display.width = COLS * CELL;
+  display.height = ROWS * CELL;
+
+  function drawText(text, color) {
+    dctx.fillStyle = '#0b0a17';
+    dctx.fillRect(0, 0, display.width, display.height);
+    dctx.fillStyle = '#17142e';
+    for (let y = 0; y < ROWS; y++)
+      for (let x = 0; x < COLS; x++)
+        dctx.fillRect(x * CELL + 1, y * CELL + 1, DOT, DOT);
+
+    let cx = 1;
+    for (const ch of text) {
+      const glyph = FONT[ch] || FONT[' '];
+      const w = glyph[0].length;
+      dctx.fillStyle = color;
+      glyph.forEach((row, gy) => {
+        [...row].forEach((bit, gx) => {
+          if (bit === '1') dctx.fillRect((cx + gx) * CELL + 1, (gy + 1) * CELL + 1, DOT, DOT);
+        });
+      });
+      cx += w + 1;
+    }
+  }
+
+  /* ---------- 토마토 스프라이트 ---------- */
+  const SPRITE = [
+    '.....g.....',
+    '...ggggg...',
+    '..rrgggrr..',
+    '.rrrrrrrrr.',
+    'rrwwrrrrrrr',
+    'rrwrrrrrrrd',
+    'rrrrrrrrrrd',
+    'rrrrrrrrrrd',
+    '.rrrrrrrrd.',
+    '..rrrrrdd..',
+    '...ddddd...',
+  ];
+  const PAL = { g: '#5ee27a', r: '#ff4f5e', d: '#b8323f', w: '#ffe1e4' };
+  const tomatoCanvas = document.getElementById('tomato');
+  const tctx = tomatoCanvas.getContext('2d');
+  SPRITE.forEach((row, y) => [...row].forEach((c, x) => {
+    if (PAL[c]) { tctx.fillStyle = PAL[c]; tctx.fillRect(x, y, 1, 1); }
+  }));
+  const TOMATO_SRC = tomatoCanvas.toDataURL();
+
+  /* ---------- 진행 막대 ---------- */
+  const bar = document.getElementById('bar');
+  const SEGMENTS = 25;
+  for (let i = 0; i < SEGMENTS; i++) bar.appendChild(document.createElement('span'));
+  const segs = [...bar.children];
+
+  /* ---------- 8비트 사운드 ---------- */
+  let audio, silent = false;
+  function tone(freq, start, len, vol = 0.08) {
+    if (silent) return;
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.type = 'square';
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(vol, audio.currentTime + start);
+      g.gain.setValueAtTime(0, audio.currentTime + start + len);
+      o.connect(g).connect(audio.destination);
+      o.start(audio.currentTime + start);
+      o.stop(audio.currentTime + start + len + 0.02);
+    } catch (e) {}
+  }
+  const blip = f => tone(f, 0, 0.06);
+  function fanfare() {
+    [[523,0],[659,0.12],[784,0.24],[1047,0.36],[784,0.6],[1047,0.72]]
+      .forEach(([f, t]) => tone(f, t, 0.1));
+  }
+
+  /* ---------- 타이머 ---------- */
+  const consoleEl = document.getElementById('console');
+  const statusEl = document.getElementById('status');
+  const startBtn = document.getElementById('startBtn');
+  const startLabel = document.getElementById('startLabel');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const chips = [...document.querySelectorAll('.chip')];
+  const customWrap = document.getElementById('customWrap');
+  const customInput = document.getElementById('customInput');
+  const todayCountEl = document.getElementById('todayCount');
+  const cropsEl = document.getElementById('crops');
+
+  let minutes = readMinutes();
+  let duration = minutes * 60000;
+  let remaining = duration, endAt = null, tickId = null;
+
+  function format(ms) {
+    const t = Math.ceil(ms / 1000);
+    return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
+  }
+
+  function syncDurationUI() {
+    const preset = chips.some(c => +c.dataset.min === minutes);
+    chips.forEach(c => {
+      c.classList.toggle('active', +c.dataset.min === minutes);
+      c.disabled = !!endAt;
+    });
+    customWrap.classList.toggle('active', !preset);
+    customInput.disabled = !!endAt;
+    if (document.activeElement !== customInput) customInput.value = preset ? '' : minutes;
+  }
+
+  function render() {
+    const text = format(remaining);
+    const colonOn = !endAt || Math.floor(Date.now() / 500) % 2 === 0;
+    const color = remaining === 0 ? '#ffd23f' : (endAt ? '#ff4f5e' : '#f4f0ff');
+    drawText(colonOn ? text : text.replace(':', ' '), color);
+    display.setAttribute('aria-label', `남은 시간 ${text.replace(':', '분 ')}초`);
+    const filled = Math.floor((1 - remaining / duration) * SEGMENTS + 1e-9);
+    segs.forEach((s, i) => s.classList.toggle('on', i < filled));
+    document.title = endAt ? `${text} · 픽셀 포모도로` : '픽셀 포모도로';
+  }
+
+  function renderToday(animate = false) {
+    const n = readToday();
+    todayCountEl.textContent = n;
+    cropsEl.textContent = '';
+    if (n === 0) {
+      cropsEl.innerHTML = '<span class="empty">NO TOMATO YET</span>';
+      return;
+    }
+    const shown = Math.min(n, 12);
+    for (let i = 0; i < shown; i++) {
+      const img = document.createElement('img');
+      img.src = TOMATO_SRC;
+      img.alt = '';
+      if (animate && i === shown - 1) img.className = 'pop';
+      cropsEl.appendChild(img);
+    }
+    if (n > 12) {
+      const more = document.createElement('span');
+      more.className = 'more';
+      more.textContent = `+${n - 12}`;
+      cropsEl.appendChild(more);
+    }
+  }
+
+  function setStatus(text, blink = false) {
+    statusEl.textContent = text;
+    statusEl.classList.toggle('blink', blink);
+  }
+
+  function tick() {
+    remaining = Math.max(0, endAt - Date.now());
+    render();
+    if (remaining === 0) finish();
+  }
+
+  function start() {
+    if (endAt || remaining === 0) return;
+    blip(880);
+    endAt = Date.now() + remaining;
+    tickId = setInterval(tick, 250);
+    startBtn.disabled = true;
+    pauseBtn.disabled = false;
+    consoleEl.classList.add('running');
+    setStatus('집중 모드 ON');
+    syncDurationUI();
+    render();
+  }
+
+  function pause() {
+    if (!endAt) return;
+    blip(440);
+    remaining = Math.max(0, endAt - Date.now());
+    clearInterval(tickId);
+    endAt = null;
+    startBtn.disabled = false;
+    startLabel.textContent = '계속';
+    pauseBtn.disabled = true;
+    consoleEl.classList.remove('running');
+    setStatus('PAUSE', true);
+    syncDurationUI();
+    render();
+  }
+
+  function reset() {
+    blip(330);
+    clearInterval(tickId);
+    endAt = null;
+    remaining = duration;
+    startBtn.disabled = false;
+    startLabel.textContent = '시작';
+    pauseBtn.disabled = true;
+    consoleEl.classList.remove('running');
+    setStatus('PRESS START', true);
+    syncDurationUI();
+    render();
+  }
+
+  function finish() {
+    clearInterval(tickId);
+    endAt = null;
+    remaining = 0;
+    startBtn.disabled = true;
+    startLabel.textContent = '시작';
+    pauseBtn.disabled = true;
+    consoleEl.classList.remove('running');
+    setStatus('STAGE CLEAR!', true);
+    syncDurationUI();
+    render();
+    document.title = 'STAGE CLEAR! · 픽셀 포모도로';
+    if (!silent) {
+      addToday();
+      renderToday(true);
+      fanfare();
+    }
+  }
+
+  // 집중 시간 바꾸기 (실행 중에는 잠김, 바꾸면 처음부터)
+  function setMinutes(m, save = true) {
+    m = Math.min(99, Math.max(1, Math.round(m)));
+    if (endAt) return;
+    minutes = m;
+    duration = m * 60000;
+    if (save) store.set(LS_DUR, String(m));
+    reset();
+  }
+
+  startBtn.addEventListener('click', start);
+  pauseBtn.addEventListener('click', pause);
+  resetBtn.addEventListener('click', reset);
+  chips.forEach(c => c.addEventListener('click', () => setMinutes(+c.dataset.min)));
+  customInput.addEventListener('change', () => {
+    const v = parseInt(customInput.value, 10);
+    if (v >= 1) setMinutes(v); else syncDurationUI();
+    customInput.blur();
+  });
+  customInput.addEventListener('keydown', e => { if (e.key === 'Enter') customInput.blur(); });
+
+  window.addEventListener('storage', e => {
+    if (e.key === LS_TODAY) renderToday();
+    if (e.key === LS_DUR && !endAt && readMinutes() !== minutes) {
+      silent = true; try { setMinutes(readMinutes(), false); } finally { silent = false; }
+    }
+  });
+  setInterval(() => { if (+todayCountEl.textContent !== readToday()) renderToday(); }, 60000);
+
+  // 스타일 선택 페이지에서 타이머 상태를 주고받기 위한 연결 부분
+  window.pomo = {
+    get() {
+      return { remaining: endAt ? Math.max(0, endAt - Date.now()) : remaining, running: !!endAt, minutes };
+    },
+    stop() { clearInterval(tickId); endAt = null; },
+    set(s) {
+      silent = true;
+      try {
+        this.stop();
+        if (s.minutes && s.minutes !== minutes) { minutes = s.minutes; duration = minutes * 60000; }
+        if (s.remaining <= 0) finish();
+        else if (s.running) { remaining = s.remaining; start(); }
+        else if (s.remaining < duration) { remaining = s.remaining; start(); pause(); remaining = s.remaining; render(); }
+        else reset();
+        renderToday();
+      } finally { silent = false; }
+    },
+  };
+
+  silent = true; reset(); silent = false;
+  renderToday();
+</script>
+</body>
+</html>
