@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>포모도로 타이머</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Black+Han+Sans&display=swap" rel="stylesheet">
+<style>
+  /* 탭 막대 색은 지금 고른 스타일을 따라감 */
+  body[data-skin="basic"]   { --bar-bg: #fbf6f3; --bar-ink: #2b2320; --bar-muted: #8a7b75; --bar-accent: #d9534f; --bar-on: #fff; --bar-line: #e8ddd8; }
+  body[data-skin="pixel"]   { --bar-bg: #14102a; --bar-ink: #f4f0ff; --bar-muted: #8c84c4; --bar-accent: #ffd23f; --bar-on: #14102a; --bar-line: #3b3175; }
+  body[data-skin="kinetic"] { --bar-bg: #f1ede4; --bar-ink: #121110; --bar-muted: #6d675e; --bar-accent: #121110; --bar-on: #f1ede4; --bar-line: #d9d3c6; }
+  @media (prefers-color-scheme: dark) {
+    body[data-skin="basic"]   { --bar-bg: #1c1816; --bar-ink: #f3ece9; --bar-muted: #a59791; --bar-accent: #ef6b66; --bar-on: #fff; --bar-line: #3a3230; }
+    body[data-skin="kinetic"] { --bar-bg: #0f0e0d; --bar-ink: #f1ede4; --bar-muted: #9b948a; --bar-accent: #f1ede4; --bar-on: #0f0e0d; --bar-line: #2a2724; }
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--bar-bg);
+    color: var(--bar-ink);
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+    transition: background 0.3s;
+  }
+
+  header {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--bar-line);
+    transition: border-color 0.3s;
+  }
+  nav {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid var(--bar-line);
+    border-radius: 999px;
+    max-width: 100%;
+  }
+  nav button {
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--bar-muted);
+    background: none;
+    border: 0;
+    border-radius: 999px;
+    padding: 8px 16px;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+  }
+  nav button:hover { color: var(--bar-ink); }
+  nav button[aria-selected="true"] { background: var(--bar-accent); color: var(--bar-on); }
+  nav button:focus-visible { outline: 2px solid var(--bar-accent); outline-offset: 2px; }
+
+  /* 탭 이름 글꼴도 스타일마다 다르게 */
+  nav button[data-skin="pixel"]   { font-family: "Press Start 2P", "Malgun Gothic", monospace; font-size: 10px; letter-spacing: 0.5px; }
+  nav button[data-skin="kinetic"] { font-family: "Black Han Sans", "Malgun Gothic", sans-serif; font-weight: 400; font-size: 15px; }
+
+  /* 픽셀 스타일일 때는 탭 막대도 각지게 */
+  body[data-skin="pixel"] nav,
+  body[data-skin="pixel"] nav button { border-radius: 0; }
+
+  .frames { position: relative; flex: 1; }
+  .frames iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    visibility: hidden;
+  }
+  .frames iframe.active { visibility: visible; }
+
+  @media (max-width: 400px) {
+    nav button { padding: 8px 10px; font-size: 13px; }
+    nav button[data-skin="pixel"] { font-size: 9px; }
+  }
+</style>
+</head>
+<body data-skin="basic">
+  <header>
+    <nav role="tablist" aria-label="타이머 스타일">
+      <button role="tab" data-skin="basic" aria-selected="true">기본</button>
+      <button role="tab" data-skin="pixel" aria-selected="false">레트로 픽셀</button>
+      <button role="tab" data-skin="kinetic" aria-selected="false">키네틱 타이포</button>
+    </nav>
+  </header>
+
+  <div class="frames">
+    <iframe data-skin="basic"   src="basic.html"   title="기본 스타일 타이머"   allow="autoplay"></iframe>
+    <iframe data-skin="pixel"   src="pixel.html"   title="레트로 픽셀 스타일 타이머" allow="autoplay"></iframe>
+    <iframe data-skin="kinetic" src="kinetic.html" title="키네틱 타이포 스타일 타이머" allow="autoplay"></iframe>
+  </div>
+
+<script>
+  const SKINS = ['basic', 'pixel', 'kinetic'];
+  const tabs = [...document.querySelectorAll('nav button')];
+  const frames = Object.fromEntries([...document.querySelectorAll('iframe')].map(f => [f.dataset.skin, f]));
+  let current = null;
+
+  const pomoOf = skin => {
+    try { return frames[skin].contentWindow.pomo || null; } catch (e) { return null; }
+  };
+  const loaded = skin => new Promise(res => {
+    if (pomoOf(skin)) return res();
+    frames[skin].addEventListener('load', res, { once: true });
+  });
+
+  async function select(skin, { focus = false } = {}) {
+    if (!SKINS.includes(skin) || skin === current) return;
+
+    // 지금 타이머 상태를 꺼내고, 보이지 않게 될 타이머는 멈춤
+    let state = null;
+    const prev = current && pomoOf(current);
+    if (prev) { state = prev.get(); prev.stop(); }
+
+    current = skin;
+    document.body.dataset.skin = skin;
+    tabs.forEach(t => {
+      const on = t.dataset.skin === skin;
+      t.setAttribute('aria-selected', on);
+      t.tabIndex = on ? 0 : -1;
+      if (on && focus) t.focus();
+    });
+    Object.values(frames).forEach(f => f.classList.toggle('active', f.dataset.skin === skin));
+    if (location.hash.slice(1) !== skin) history.replaceState(null, '', '#' + skin);
+
+    // 새 스타일에 같은 상태를 이어 붙임
+    if (state) {
+      await loaded(skin);
+      if (current === skin) pomoOf(skin)?.set(state);
+    }
+  }
+
+  tabs.forEach(t => t.addEventListener('click', () => select(t.dataset.skin)));
+
+  // 화살표 키로 탭 이동
+  document.querySelector('nav').addEventListener('keydown', e => {
+    const i = SKINS.indexOf(current);
+    if (e.key === 'ArrowRight') select(SKINS[(i + 1) % SKINS.length], { focus: true });
+    else if (e.key === 'ArrowLeft') select(SKINS[(i + SKINS.length - 1) % SKINS.length], { focus: true });
+  });
+
+  window.addEventListener('hashchange', () => select(location.hash.slice(1)));
+
+  // 브라우저 탭 제목에 남은 시간 표시
+  setInterval(() => {
+    try { document.title = frames[current].contentDocument.title || '포모도로 타이머'; } catch (e) {}
+  }, 500);
+
+  select(SKINS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'basic');
+</script>
+</body>
+</html>
